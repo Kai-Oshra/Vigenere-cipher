@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>🔐 Шифр Виженера</title>
+    <style>
+        /* ===== БАЗОВЫЙ СБРОС ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            transition: background 0.5s, color 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* ===== ФОН С ГОРОДОМ (полноэкранный) ===== */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            background-size: cover;
+            background-position: center bottom;
+            background-repeat: no-repeat;
+            transition: background-image 0.8s, opacity 0.6s;
+            pointer-events: none;
+        }
+
+        body>* {
+            position: relative;
+            z-index: 1;
+        }
+
+        /* ===== КОНТЕЙНЕР (уменьшен) ===== */
+        .container {
+            max-width: 480px;
+            width: 100%;
+            padding: 22px 24px 28px;
+            border-radius: 24px;
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+            transition: background 0.5s, border 0.3s, color 0.3s, box-shadow 0.5s;
+            position: relative;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        /* ===== ШАПКА ===== */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2px;
+        }
+        .header h1 {
+            font-weight: 500;
+            font-size: 20px;
+            letter-spacing: 0.5px;
+            transition: color 0.3s;
+        }
+        .theme-toggle {
+            display: flex;
+            gap: 8px;
+        }
+        .theme-dot {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, 0.12);
+            cursor: pointer;
+            transition: transform 0.25s, border-color 0.25s, box-shadow 0.3s;
+            flex-shrink: 0;
+            position: relative;
+        }
+        .theme-dot:hover {
+            transform: scale(1.15);
+            border-color: rgba(255, 255, 255, 0.4);
+        }
+        .theme-dot.active {
+            border-color: #fff;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
+            transform: scale(1.08);
+        }
+        .theme-dot[data-theme="magenta"] {
+            background: radial-gradient(circle at 30% 30%, #ff88ee, #aa44dd);
+        }
+        .theme-dot[data-theme="cyan"] {
+            background: radial-gradient(circle at 30% 30%, #66ddff, #0088ff);
+        }
+        .theme-dot[data-theme="mono"] {
+            background: #222;
+            border-color: #888;
+        }
+        .theme-dot[data-theme="mono"].active {
+            border-color: #000;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.3);
+        }
+
+        label {
+            display: block;
+            margin: 14px 0 5px;
+            font-size: 13px;
+            letter-spacing: 0.3px;
+            opacity: 0.75;
+            font-weight: 500;
+            transition: color 0.3s;
+        }
+
+        textarea {
+            width: 100%;
+            padding: 12px 14px;
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            background: rgba(0, 0, 0, 0.25);
+            color: inherit;
+            font-size: 15px;
+            resize: vertical;
+            min-height: 85px;
+            transition: 0.25s, border-color 0.3s;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+        }
+        textarea:focus {
+            outline: none;
+            border-color: rgba(255, 255, 255, 0.25);
+        }
+        textarea::placeholder {
+            opacity: 0.3;
+        }
+
+        .row {
+            display: flex;
+            gap: 10px;
+            margin: 14px 0;
+        }
+        .row button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 14px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+            background: rgba(255, 255, 255, 0.05);
+            color: inherit;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            position: relative;
+            overflow: hidden;
+        }
+        .row button:hover {
+            transform: scale(1.02);
+        }
+        .row button:active {
+            transform: scale(0.96);
+        }
+
+        .result-box {
+            margin-top: 10px;
+            padding: 14px;
+            border-radius: 14px;
+            background: rgba(0, 0, 0, 0.2);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            word-break: break-all;
+            min-height: 44px;
+            border-left: 3px solid rgba(255, 255, 255, 0.10);
+            transition: 0.25s;
+            font-size: 15px;
+        }
+        .result-box.empty {
+            opacity: 0.35;
+            font-style: italic;
+        }
+
+        .copy-row {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .copy-row button {
+            flex: 1;
+            padding: 9px 12px;
+            border: none;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.04);
+            color: inherit;
+            cursor: pointer;
+            transition: 0.2s;
+            font-size: 13px;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            border: 1px solid rgba(255, 255, 255, 0.03);
+        }
+        .copy-row button:hover {
+            background: rgba(255, 255, 255, 0.10);
+        }
+        .copy-row .status {
+            flex: 0 0 auto;
+            padding: 9px 14px;
+            border-radius: 12px;
+            background: rgba(0, 0, 0, 0.12);
+            font-size: 12px;
+            min-width: 60px;
+            text-align: center;
+            opacity: 0.4;
+            transition: 0.2s;
+        }
+
+        .hint {
+            font-size: 11px;
+            opacity: 0.25;
+            margin-top: 16px;
+            text-align: center;
+            border-top: 1px solid rgba(255, 255, 255, 0.03);
+            padding-top: 14px;
+            line-height: 1.6;
+            letter-spacing: 0.2px;
+        }
+        .badge {
+            display: inline-block;
+            padding: 1px 10px;
+            border-radius: 30px;
+            font-size: 10px;
+            opacity: 0.35;
+            background: rgba(255, 255, 255, 0.03);
+            margin-top: 3px;
+        }
+
+        /* ============================================================
+                   ТЕМА 1 — ФИОЛЕТОВО-РОЗОВАЯ (НЕОН + ПЕРЕЛИВ)
+                   ============================================================ */
+        .theme-magenta {
+            background: #0a0515;
+            color: #f0e6ff;
+        }
+        .theme-magenta::before {
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" preserveAspectRatio="none"><defs><linearGradient id="m1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="%231a0b2e" stop-opacity="0.2"/><stop offset="100%" stop-color="%232d1248" stop-opacity="0.6"/></linearGradient></defs><rect width="1200" height="400" fill="url(%23m1)"/><rect x="30" y="250" width="45" height="150" fill="%23aa44dd" opacity="0.25"/><rect x="38" y="270" width="8" height="12" fill="%23ff88ee" opacity="0.5"/><rect x="52" y="270" width="8" height="12" fill="%23ff88ee" opacity="0.5"/><rect x="38" y="290" width="8" height="12" fill="%23ff88ee" opacity="0.4"/><rect x="52" y="290" width="8" height="12" fill="%23ff88ee" opacity="0.4"/><rect x="38" y="310" width="8" height="12" fill="%23ff88ee" opacity="0.3"/><rect x="52" y="310" width="8" height="12" fill="%23ff88ee" opacity="0.3"/><rect x="90" y="200" width="55" height="200" fill="%23bb55ee" opacity="0.2"/><rect x="98" y="220" width="10" height="14" fill="%23ff88ee" opacity="0.5"/><rect x="114" y="220" width="10" height="14" fill="%23ff88ee" opacity="0.5"/><rect x="98" y="242" width="10" height="14" fill="%23ff88ee" opacity="0.4"/><rect x="114" y="242" width="10" height="14" fill="%23ff88ee" opacity="0.4"/><rect x="98" y="264" width="10" height="14" fill="%23ff88ee" opacity="0.3"/><rect x="114" y="264" width="10" height="14" fill="%23ff88ee" opacity="0.3"/><rect x="160" y="280" width="50" height="120" fill="%23aa44dd" opacity="0.2"/><rect x="168" y="300" width="8" height="12" fill="%23ff88ee" opacity="0.5"/><rect x="182" y="300" width="8" height="12" fill="%23ff88ee" opacity="0.5"/><rect x="168" y="320" width="8" height="12" fill="%23ff88ee" opacity="0.4"/><rect x="182" y="320" width="8" height="12" fill="%23ff88ee" opacity="0.4"/><rect x="225" y="180" width="60" height="220" fill="%23cc66ff" opacity="0.2"/><rect x="233" y="200" width="10" height="14" fill="%23ff88ee" opacity="0.5"/><rect x="249" y="200" width="10" height="14" fill="%23ff88ee" opacity="0.5"/><rect x="233" y="222" width="10" height="14" fill="%23ff88ee" opacity="0.4"/><rect x="249" y="222" width="10" height="14" fill="%23ff88ee" opacity="0.4"/><rect x="233" y="244" width="10" height="14" fill="%23ff88ee" opacity="0.3"/><rect x="249" y="244" width="10" height="14" fill="%23ff88ee" opacity="0.3"/><rect x="300" y="230" width="40" height="170" fill="%23aa44dd" opacity="0.2"/><rect x="308" y="250" width="8" height="12" fill="%23ff88ee" opacity="0.5"/><rect x="322" y="250" width="8" height="12" fill="%23ff88ee" opacity="0.5"/><rect x="308" y="270" width="8" height="12" fill="%23ff88ee" opacity="0.4"/><rect x="322" y="270" width="8" height="12" fill="%23ff88ee" opacity="0.4"/><rect x="355" y="160" width="65" height="240" fill="%23bb55ee" opacity="0.2"/><rect x="363" y="180" width="10" height="14" fill="%23ff88ee" opacity="0.5"/><rect x="379" y="180" width="10" height="14" fill="%23ff88ee" opacity="0.5"/><rect x="363" y="202" width="10" height="14" fill="%23ff88ee" opacity="0.4"/><rect x="379" y="202" width="10" height="14" fill="%23ff88ee" opacity="0.4"/><rect x="363" y="224" width="10" height="14" fill="%23ff88ee" opacity="0.3"/><rect x="379" y="224" width="10" height="14" fill="%23ff88ee" opacity="0.3"/><rect x="435" y="260" width="45" height="140" fill="%23aa44dd" opacity="0.2"/><rect x="443" y="280" width="8" height="12" fill="%23ff88ee" opacity="0.5"/><rect x="457" y="280" width="8" height="12" fill="%23ff88ee" opacity="0.5"/><rect x="443" y="300" width="8" height="12" fill="%23ff88ee" opacity="0.4"/><rect x="457" y="300" width="8" height="12" fill="%23ff88ee" opacity="0.4"/><rect x="495" y="140" width="50" height="260" fill="%23cc66ff" opacity="0.2"/><rect x="503" y="160" width="10" height="14" fill="%23ff88ee" opacity="0.5"/><rect x="519" y="160" width="10" height="14" fill="%23ff88ee" opacity="0.5"/><rect x="503" y="182" width="10" height="14" fill="%23ff88ee" opacity="0.4"/><rect x="519" y="182" width="10" height="14" fill="%23ff88ee" opacity="0.4"/><rect x="560" y="210" width="55" height="190" fill="%23bb55ee" opacity="0.2"/><rect x="568" y="230" width="10" height="14" fill="%23ff88ee" opacity="0.5"/><rect x="584" y="230" width="10" height="14" fill="%23ff88ee" opacity="0.5"/><rect x="568" y="252" width="10" height="14" fill="%23ff88ee" opacity="0.4"/><rect x="584" y="252" width="10" height="14" fill="%23ff88ee" opacity="0.4"/><rect x="630" y="250" width="40" height="150" fill="%23aa44dd" opacity="0.2"/><rect x="638" y="270" width="8" height="12" fill="%23ff88ee" opacity="0.5"/><rect x="652" y="270" width="8" height="12" fill="%23ff88ee" opacity="0.5"/><rect x="638" y="290" width="8" height="12" fill="%23ff88ee" opacity="0.4"/><rect x="652" y="290" width="8" height="12" fill="%23ff88ee" opacity="0.4"/><rect x="685" y="170" width="60" height="230" fill="%23cc66ff" opacity="0.2"/><rect x="693" y="190" width="10" height="14" fill="%23ff88ee" opacity="0.5"/><rect x="709" y="190" width="10" height="14" fill="%23ff88ee" opacity="0.5"/><rect x="693" y="212" width="10" height="14" fill="%23ff88ee" opacity="0.4"/><rect x="709" y="212" width="10" height="14" fill="%23ff88ee" opacity="0.4"/><rect x="760" y="220" width="45" height="180" fill="%23bb55ee" opacity="0.2"/><rect x="768" y="240" width="8" height="12" fill="%23ff88ee" opacity="0.5"/><rect x="782" y="240" width="8" height="12" fill="%23ff88ee" opacity="0.5"/><rect x="768" y="260" width="8" height="12" fill="%23ff88ee" opacity="0.4"/><rect x="782" y="260" width="8" height="12" fill="%23ff88ee" opacity="0.4"/><rect x="820" y="190" width="55" height="210" fill="%23aa44dd" opacity="0.2"/><rect x="828" y="210" width="10" height="14" fill="%23ff88ee" opacity="0.5"/><rect x="844" y="210" width="10" height="14" fill="%23ff88ee" opacity="0.5"/><rect x="828" y="232" width="10" height="14" fill="%23ff88ee" opacity="0.4"/><rect x="844" y="232" width="10" height="14" fill="%23ff88ee" opacity="0.4"/><rect x="890" y="240" width="50" height="160" fill="%23cc66ff" opacity="0.2"/><rect x="898" y="260" width="8" height="12" fill="%23ff88ee" opacity="0.5"/><rect x="912" y="260" width="8" height="12" fill="%23ff88ee" opacity="0.5"/><rect x="898" y="280" width="8" height="12" fill="%23ff88ee" opacity="0.4"/><rect x="912" y="280" width="8" height="12" fill="%23ff88ee" opacity="0.4"/><rect x="955" y="180" width="60" height="220" fill="%23bb55ee" opacity="0.2"/><rect x="963" y="200" width="10" height="14" fill="%23ff88ee" opacity="0.5"/><rect x="979" y="200" width="10" height="14" fill="%23ff88ee" opacity="0.5"/><rect x="963" y="222" width="10" height="14" fill="%23ff88ee" opacity="0.4"/><rect x="979" y="222" width="10" height="14" fill="%23ff88ee" opacity="0.4"/><rect x="1030" y="260" width="45" height="140" fill="%23aa44dd" opacity="0.2"/><rect x="1038" y="280" width="8" height="12" fill="%23ff88ee" opacity="0.5"/><rect x="1052" y="280" width="8" height="12" fill="%23ff88ee" opacity="0.5"/><rect x="1038" y="300" width="8" height="12" fill="%23ff88ee" opacity="0.4"/><rect x="1052" y="300" width="8" height="12" fill="%23ff88ee" opacity="0.4"/><rect x="1090" y="200" width="50" height="200" fill="%23cc66ff" opacity="0.2"/><rect x="1098" y="220" width="10" height="14" fill="%23ff88ee" opacity="0.5"/><rect x="1114" y="220" width="10" height="14" fill="%23ff88ee" opacity="0.5"/><rect x="1098" y="242" width="10" height="14" fill="%23ff88ee" opacity="0.4"/><rect x="1114" y="242" width="10" height="14" fill="%23ff88ee" opacity="0.4"/></svg>');
+            opacity: 0.6;
+        }
+        .theme-magenta .container {
+            background: rgba(30, 10, 50, 0.50);
+            border-color: rgba(200, 120, 255, 0.12);
+            box-shadow: 0 0 40px rgba(180, 80, 255, 0.10), 0 0 80px rgba(180, 80, 255, 0.04);
+            animation: glowPulseMagenta 4s ease-in-out infinite;
+        }
+        @keyframes glowPulseMagenta {
+            0%, 100% { box-shadow: 0 0 40px rgba(180, 80, 255, 0.10), 0 0 80px rgba(180, 80, 255, 0.04); }
+            50% { box-shadow: 0 0 60px rgba(220, 100, 255, 0.18), 0 0 100px rgba(200, 80, 255, 0.08); }
+        }
+        .theme-magenta .row button.btn-enc {
+            background: #cc66ff;
+            color: #0a0515;
+            box-shadow: 0 0 25px rgba(200, 100, 255, 0.25);
+            animation: btnGlowMagenta 3s ease-in-out infinite;
+        }
+        @keyframes btnGlowMagenta {
+            0%, 100% { box-shadow: 0 0 25px rgba(200, 100, 255, 0.25); }
+            50% { box-shadow: 0 0 45px rgba(220, 120, 255, 0.45); }
+        }
+        .theme-magenta .row button.btn-enc:hover {
+            background: #dd77ff;
+            box-shadow: 0 0 50px rgba(200, 100, 255, 0.6);
+        }
+        .theme-magenta .row button.btn-dec {
+            background: rgba(200, 100, 255, 0.08);
+            color: #e0d0f0;
+            border-color: rgba(200, 100, 255, 0.10);
+        }
+        .theme-magenta .row button.btn-dec:hover {
+            background: rgba(200, 100, 255, 0.18);
+        }
+
+        /* ============================================================
+                   ТЕМА 2 — СИНЕ-ГОЛУБАЯ (НЕОН + ПЕРЕЛИВ)
+                   ============================================================ */
+        .theme-cyan {
+            background: #050a18;
+            color: #d6ecff;
+        }
+        .theme-cyan::before {
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" preserveAspectRatio="none"><defs><linearGradient id="c1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="%230a1628" stop-opacity="0.2"/><stop offset="100%" stop-color="%230c2a4a" stop-opacity="0.6"/></linearGradient></defs><rect width="1200" height="400" fill="url(%23c1)"/><rect x="30" y="250" width="45" height="150" fill="%230088ff" opacity="0.25"/><rect x="38" y="270" width="8" height="12" fill="%2366ddff" opacity="0.5"/><rect x="52" y="270" width="8" height="12" fill="%2366ddff" opacity="0.5"/><rect x="38" y="290" width="8" height="12" fill="%2366ddff" opacity="0.4"/><rect x="52" y="290" width="8" height="12" fill="%2366ddff" opacity="0.4"/><rect x="38" y="310" width="8" height="12" fill="%2366ddff" opacity="0.3"/><rect x="52" y="310" width="8" height="12" fill="%2366ddff" opacity="0.3"/><rect x="90" y="200" width="55" height="200" fill="%230099ff" opacity="0.2"/><rect x="98" y="220" width="10" height="14" fill="%2366ddff" opacity="0.5"/><rect x="114" y="220" width="10" height="14" fill="%2366ddff" opacity="0.5"/><rect x="98" y="242" width="10" height="14" fill="%2366ddff" opacity="0.4"/><rect x="114" y="242" width="10" height="14" fill="%2366ddff" opacity="0.4"/><rect x="98" y="264" width="10" height="14" fill="%2366ddff" opacity="0.3"/><rect x="114" y="264" width="10" height="14" fill="%2366ddff" opacity="0.3"/><rect x="160" y="280" width="50" height="120" fill="%230088ff" opacity="0.2"/><rect x="168" y="300" width="8" height="12" fill="%2366ddff" opacity="0.5"/><rect x="182" y="300" width="8" height="12" fill="%2366ddff" opacity="0.5"/><rect x="168" y="320" width="8" height="12" fill="%2366ddff" opacity="0.4"/><rect x="182" y="320" width="8" height="12" fill="%2366ddff" opacity="0.4"/><rect x="225" y="180" width="60" height="220" fill="%2300aaff" opacity="0.2"/><rect x="233" y="200" width="10" height="14" fill="%2366ddff" opacity="0.5"/><rect x="249" y="200" width="10" height="14" fill="%2366ddff" opacity="0.5"/><rect x="233" y="222" width="10" height="14" fill="%2366ddff" opacity="0.4"/><rect x="249" y="222" width="10" height="14" fill="%2366ddff" opacity="0.4"/><rect x="233" y="244" width="10" height="14" fill="%2366ddff" opacity="0.3"/><rect x="249" y="244" width="10" height="14" fill="%2366ddff" opacity="0.3"/><rect x="300" y="230" width="40" height="170" fill="%230088ff" opacity="0.2"/><rect x="308" y="250" width="8" height="12" fill="%2366ddff" opacity="0.5"/><rect x="322" y="250" width="8" height="12" fill="%2366ddff" opacity="0.5"/><rect x="308" y="270" width="8" height="12" fill="%2366ddff" opacity="0.4"/><rect x="322" y="270" width="8" height="12" fill="%2366ddff" opacity="0.4"/><rect x="355" y="160" width="65" height="240" fill="%230099ff" opacity="0.2"/><rect x="363" y="180" width="10" height="14" fill="%2366ddff" opacity="0.5"/><rect x="379" y="180" width="10" height="14" fill="%2366ddff" opacity="0.5"/><rect x="363" y="202" width="10" height="14" fill="%2366ddff" opacity="0.4"/><rect x="379" y="202" width="10" height="14" fill="%2366ddff" opacity="0.4"/><rect x="363" y="224" width="10" height="14" fill="%2366ddff" opacity="0.3"/><rect x="379" y="224" width="10" height="14" fill="%2366ddff" opacity="0.3"/><rect x="435" y="260" width="45" height="140" fill="%230088ff" opacity="0.2"/><rect x="443" y="280" width="8" height="12" fill="%2366ddff" opacity="0.5"/><rect x="457" y="280" width="8" height="12" fill="%2366ddff" opacity="0.5"/><rect x="443" y="300" width="8" height="12" fill="%2366ddff" opacity="0.4"/><rect x="457" y="300" width="8" height="12" fill="%2366ddff" opacity="0.4"/><rect x="495" y="140" width="50" height="260" fill="%2300aaff" opacity="0.2"/><rect x="503" y="160" width="10" height="14" fill="%2366ddff" opacity="0.5"/><rect x="519" y="160" width="10" height="14" fill="%2366ddff" opacity="0.5"/><rect x="503" y="182" width="10" height="14" fill="%2366ddff" opacity="0.4"/><rect x="519" y="182" width="10" height="14" fill="%2366ddff" opacity="0.4"/><rect x="560" y="210" width="55" height="190" fill="%230099ff" opacity="0.2"/><rect x="568" y="230" width="10" height="14" fill="%2366ddff" opacity="0.5"/><rect x="584" y="230" width="10" height="14" fill="%2366ddff" opacity="0.5"/><rect x="568" y="252" width="10" height="14" fill="%2366ddff" opacity="0.4"/><rect x="584" y="252" width="10" height="14" fill="%2366ddff" opacity="0.4"/><rect x="630" y="250" width="40" height="150" fill="%230088ff" opacity="0.2"/><rect x="638" y="270" width="8" height="12" fill="%2366ddff" opacity="0.5"/><rect x="652" y="270" width="8" height="12" fill="%2366ddff" opacity="0.5"/><rect x="638" y="290" width="8" height="12" fill="%2366ddff" opacity="0.4"/><rect x="652" y="290" width="8" height="12" fill="%2366ddff" opacity="0.4"/><rect x="685" y="170" width="60" height="230" fill="%2300aaff" opacity="0.2"/><rect x="693" y="190" width="10" height="14" fill="%2366ddff" opacity="0.5"/><rect x="709" y="190" width="10" height="14" fill="%2366ddff" opacity="0.5"/><rect x="693" y="212" width="10" height="14" fill="%2366ddff" opacity="0.4"/><rect x="709" y="212" width="10" height="14" fill="%2366ddff" opacity="0.4"/><rect x="760" y="220" width="45" height="180" fill="%230099ff" opacity="0.2"/><rect x="768" y="240" width="8" height="12" fill="%2366ddff" opacity="0.5"/><rect x="782" y="240" width="8" height="12" fill="%2366ddff" opacity="0.5"/><rect x="768" y="260" width="8" height="12" fill="%2366ddff" opacity="0.4"/><rect x="782" y="260" width="8" height="12" fill="%2366ddff" opacity="0.4"/><rect x="820" y="190" width="55" height="210" fill="%230088ff" opacity="0.2"/><rect x="828" y="210" width="10" height="14" fill="%2366ddff" opacity="0.5"/><rect x="844" y="210" width="10" height="14" fill="%2366ddff" opacity="0.5"/><rect x="828" y="232" width="10" height="14" fill="%2366ddff" opacity="0.4"/><rect x="844" y="232" width="10" height="14" fill="%2366ddff" opacity="0.4"/><rect x="890" y="240" width="50" height="160" fill="%2300aaff" opacity="0.2"/><rect x="898" y="260" width="8" height="12" fill="%2366ddff" opacity="0.5"/><rect x="912" y="260" width="8" height="12" fill="%2366ddff" opacity="0.5"/><rect x="898" y="280" width="8" height="12" fill="%2366ddff" opacity="0.4"/><rect x="912" y="280" width="8" height="12" fill="%2366ddff" opacity="0.4"/><rect x="955" y="180" width="60" height="220" fill="%230099ff" opacity="0.2"/><rect x="963" y="200" width="10" height="14" fill="%2366ddff" opacity="0.5"/><rect x="979" y="200" width="10" height="14" fill="%2366ddff" opacity="0.5"/><rect x="963" y="222" width="10" height="14" fill="%2366ddff" opacity="0.4"/><rect x="979" y="222" width="10" height="14" fill="%2366ddff" opacity="0.4"/><rect x="1030" y="260" width="45" height="140" fill="%230088ff" opacity="0.2"/><rect x="1038" y="280" width="8" height="12" fill="%2366ddff" opacity="0.5"/><rect x="1052" y="280" width="8" height="12" fill="%2366ddff" opacity="0.5"/><rect x="1038" y="300" width="8" height="12" fill="%2366ddff" opacity="0.4"/><rect x="1052" y="300" width="8" height="12" fill="%2366ddff" opacity="0.4"/><rect x="1090" y="200" width="50" height="200" fill="%2300aaff" opacity="0.2"/><rect x="1098" y="220" width="10" height="14" fill="%2366ddff" opacity="0.5"/><rect x="1114" y="220" width="10" height="14" fill="%2366ddff" opacity="0.5"/><rect x="1098" y="242" width="10" height="14" fill="%2366ddff" opacity="0.4"/><rect x="1114" y="242" width="10" height="14" fill="%2366ddff" opacity="0.4"/></svg>');
+            opacity: 0.6;
+        }
+        .theme-cyan .container {
+            background: rgba(10, 40, 80, 0.45);
+            border-color: rgba(80, 180, 255, 0.10);
+            box-shadow: 0 0 40px rgba(0, 100, 255, 0.08), 0 0 80px rgba(0, 100, 255, 0.03);
+            animation: glowPulseCyan 4s ease-in-out infinite;
+        }
+        @keyframes glowPulseCyan {
+            0%, 100% { box-shadow: 0 0 40px rgba(0, 100, 255, 0.08), 0 0 80px rgba(0, 100, 255, 0.03); }
+            50% { box-shadow: 0 0 60px rgba(0, 150, 255, 0.16), 0 0 100px rgba(0, 120, 255, 0.06); }
+        }
+        .theme-cyan .row button.btn-enc {
+            background: #0088ff;
+            color: #050a18;
+            box-shadow: 0 0 25px rgba(0, 136, 255, 0.25);
+            animation: btnGlowCyan 3s ease-in-out infinite;
+        }
+        @keyframes btnGlowCyan {
+            0%, 100% { box-shadow: 0 0 25px rgba(0, 136, 255, 0.25); }
+            50% { box-shadow: 0 0 45px rgba(50, 170, 255, 0.45); }
+        }
+        .theme-cyan .row button.btn-enc:hover {
+            background: #2299ff;
+            box-shadow: 0 0 50px rgba(0, 136, 255, 0.6);
+        }
+        .theme-cyan .row button.btn-dec {
+            background: rgba(0, 136, 255, 0.06);
+            color: #c0e0ff;
+            border-color: rgba(0, 136, 255, 0.08);
+        }
+        .theme-cyan .row button.btn-dec:hover {
+            background: rgba(0, 136, 255, 0.16);
+        }
+
+        /* ============================================================
+                   ТЕМА 3 — ЧЁРНО-БЕЛАЯ (полностью монохром)
+                   ============================================================ */
+        .theme-mono {
+            background: #ffffff;
+            color: #000000;
+        }
+        .theme-mono::before {
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" preserveAspectRatio="none"><rect width="1200" height="400" fill="%23ffffff"/><rect x="30" y="250" width="45" height="150" fill="%23000000" opacity="0.06"/><rect x="38" y="270" width="8" height="12" fill="%23000000" opacity="0.15"/><rect x="52" y="270" width="8" height="12" fill="%23000000" opacity="0.15"/><rect x="38" y="290" width="8" height="12" fill="%23000000" opacity="0.10"/><rect x="52" y="290" width="8" height="12" fill="%23000000" opacity="0.10"/><rect x="38" y="310" width="8" height="12" fill="%23000000" opacity="0.06"/><rect x="52" y="310" width="8" height="12" fill="%23000000" opacity="0.06"/><rect x="90" y="200" width="55" height="200" fill="%23000000" opacity="0.05"/><rect x="98" y="220" width="10" height="14" fill="%23000000" opacity="0.15"/><rect x="114" y="220" width="10" height="14" fill="%23000000" opacity="0.15"/><rect x="98" y="242" width="10" height="14" fill="%23000000" opacity="0.10"/><rect x="114" y="242" width="10" height="14" fill="%23000000" opacity="0.10"/><rect x="98" y="264" width="10" height="14" fill="%23000000" opacity="0.06"/><rect x="114" y="264" width="10" height="14" fill="%23000000" opacity="0.06"/><rect x="160" y="280" width="50" height="120" fill="%23000000" opacity="0.05"/><rect x="168" y="300" width="8" height="12" fill="%23000000" opacity="0.15"/><rect x="182" y="300" width="8" height="12" fill="%23000000" opacity="0.15"/><rect x="168" y="320" width="8" height="12" fill="%23000000" opacity="0.10"/><rect x="182" y="320" width="8" height="12" fill="%23000000" opacity="0.10"/><rect x="225" y="180" width="60" height="220" fill="%23000000" opacity="0.05"/><rect x="233" y="200" width="10" height="14" fill="%23000000" opacity="0.15"/><rect x="249" y="200" width="10" height="14" fill="%23000000" opacity="0.15"/><rect x="233" y="222" width="10" height="14" fill="%23000000" opacity="0.10"/><rect x="249" y="222" width="10" height="14" fill="%23000000" opacity="0.10"/><rect x="233" y="244" width="10" height="14" fill="%23000000" opacity="0.06"/><rect x="249" y="244" width="10" height="14" fill="%23000000" opacity="0.06"/><rect x="300" y="230" width="40" height="170" fill="%23000000" opacity="0.05"/><rect x="308" y="250" width="8" height="12" fill="%23000000" opacity="0.15"/><rect x="322" y="250" width="8" height="12" fill="%23000000" opacity="0.15"/><rect x="308" y="270" width="8" height="12" fill="%23000000" opacity="0.10"/><rect x="322" y="270" width="8" height="12" fill="%23000000" opacity="0.10"/><rect x="355" y="160" width="65" height="240" fill="%23000000" opacity="0.05"/><rect x="363" y="180" width="10" height="14" fill="%23000000" opacity="0.15"/><rect x="379" y="180" width="10" height="14" fill="%23000000" opacity="0.15"/><rect x="363" y="202" width="10" height="14" fill="%23000000" opacity="0.10"/><rect x="379" y="202" width="10" height="14" fill="%23000000" opacity="0.10"/><rect x="363" y="224" width="10" height="14" fill="%23000000" opacity="0.06"/><rect x="379" y="224" width="10" height="14" fill="%23000000" opacity="0.06"/><rect x="435" y="260" width="45" height="140" fill="%23000000" opacity="0.05"/><rect x="443" y="280" width="8" height="12" fill="%23000000" opacity="0.15"/><rect x="457" y="280" width="8" height="12" fill="%23000000" opacity="0.15"/><rect x="443" y="300" width="8" height="12" fill="%23000000" opacity="0.10"/><rect x="457" y="300" width="8" height="12" fill="%23000000" opacity="0.10"/><rect x="495" y="140" width="50" height="260" fill="%23000000" opacity="0.05"/><rect x="503" y="160" width="10" height="14" fill="%23000000" opacity="0.15"/><rect x="519" y="160" width="10" height="14" fill="%23000000" opacity="0.15"/><rect x="503" y="182" width="10" height="14" fill="%23000000" opacity="0.10"/><rect x="519" y="182" width="10" height="14" fill="%23000000" opacity="0.10"/><rect x="560" y="210" width="55" height="190" fill="%23000000" opacity="0.05"/><rect x="568" y="230" width="10" height="14" fill="%23000000" opacity="0.15"/><rect x="584" y="230" width="10" height="14" fill="%23000000" opacity="0.15"/><rect x="568" y="252" width="10" height="14" fill="%23000000" opacity="0.10"/><rect x="584" y="252" width="10" height="14" fill="%23000000" opacity="0.10"/><rect x="630" y="250" width="40" height="150" fill="%23000000" opacity="0.05"/><rect x="638" y="270" width="8" height="12" fill="%23000000" opacity="0.15"/><rect x="652" y="270" width="8" height="12" fill="%23000000" opacity="0.15"/><rect x="638" y="290" width="8" height="12" fill="%23000000" opacity="0.10"/><rect x="652" y="290" width="8" height="12" fill="%23000000" opacity="0.10"/><rect x="685" y="170" width="60" height="230" fill="%23000000" opacity="0.05"/><rect x="693" y="190" width="10" height="14" fill="%23000000" opacity="0.15"/><rect x="709" y="190" width="10" height="14" fill="%23000000" opacity="0.15"/><rect x="693" y="212" width="10" height="14" fill="%23000000" opacity="0.10"/><rect x="709" y="212" width="10" height="14" fill="%23000000" opacity="0.10"/><rect x="760" y="220" width="45" height="180" fill="%23000000" opacity="0.05"/><rect x="768" y="240" width="8" height="12" fill="%23000000" opacity="0.15"/><rect x="782" y="240" width="8" height="12" fill="%23000000" opacity="0.15"/><rect x="768" y="260" width="8" height="12" fill="%23000000" opacity="0.10"/><rect x="782" y="260" width="8" height="12" fill="%23000000" opacity="0.10"/><rect x="820" y="190" width="55" height="210" fill="%23000000" opacity="0.05"/><rect x="828" y="210" width="10" height="14" fill="%23000000" opacity="0.15"/><rect x="844" y="210" width="10" height="14" fill="%23000000" opacity="0.15"/><rect x="828" y="232" width="10" height="14" fill="%23000000" opacity="0.10"/><rect x="844" y="232" width="10" height="14" fill="%23000000" opacity="0.10"/><rect x="890" y="240" width="50" height="160" fill="%23000000" opacity="0.05"/><rect x="898" y="260" width="8" height="12" fill="%23000000" opacity="0.15"/><rect x="912" y="260" width="8" height="12" fill="%23000000" opacity="0.15"/><rect x="898" y="280" width="8" height="12" fill="%23000000" opacity="0.10"/><rect x="912" y="280" width="8" height="12" fill="%23000000" opacity="0.10"/><rect x="955" y="180" width="60" height="220" fill="%23000000" opacity="0.05"/><rect x="963" y="200" width="10" height="14" fill="%23000000" opacity="0.15"/><rect x="979" y="200" width="10" height="14" fill="%23000000" opacity="0.15"/><rect x="963" y="222" width="10" height="14" fill="%23000000" opacity="0.10"/><rect x="979" y="222" width="10" height="14" fill="%23000000" opacity="0.10"/><rect x="1030" y="260" width="45" height="140" fill="%23000000" opacity="0.05"/><rect x="1038" y="280" width="8" height="12" fill="%23000000" opacity="0.15"/><rect x="1052" y="280" width="8" height="12" fill="%23000000" opacity="0.15"/><rect x="1038" y="300" width="8" height="12" fill="%23000000" opacity="0.10"/><rect x="1052" y="300" width="8" height="12" fill="%23000000" opacity="0.10"/><rect x="1090" y="200" width="50" height="200" fill="%23000000" opacity="0.05"/><rect x="1098" y="220" width="10" height="14" fill="%23000000" opacity="0.15"/><rect x="1114" y="220" width="10" height="14" fill="%23000000" opacity="0.15"/><rect x="1098" y="242" width="10" height="14" fill="%23000000" opacity="0.10"/><rect x="1114" y="242" width="10" height="14" fill="%23000000" opacity="0.10"/></svg>');
+            opacity: 0.9;
+        }
+        .theme-mono .container {
+            background: rgba(255, 255, 255, 0.92);
+            border-color: rgba(0, 0, 0, 0.08);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.06);
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+        }
+        .theme-mono textarea {
+            background: rgba(0, 0, 0, 0.02);
+            border-color: rgba(0, 0, 0, 0.08);
+        }
+        .theme-mono textarea:focus {
+            border-color: rgba(0, 0, 0, 0.25);
+        }
+        .theme-mono .row button {
+            background: rgba(0, 0, 0, 0.04);
+            border-color: rgba(0, 0, 0, 0.06);
+            color: #000;
+        }
+        .theme-mono .row button.btn-enc {
+            background: #000000;
+            color: #ffffff;
+            box-shadow: none;
+        }
+        .theme-mono .row button.btn-enc:hover {
+            background: #222222;
+        }
+        .theme-mono .row button.btn-dec {
+            background: rgba(0, 0, 0, 0.04);
+            color: #000;
+            border-color: rgba(0, 0, 0, 0.08);
+        }
+        .theme-mono .row button.btn-dec:hover {
+            background: rgba(0, 0, 0, 0.08);
+        }
+        .theme-mono .result-box {
+            background: rgba(0, 0, 0, 0.02);
+            border-left-color: rgba(0, 0, 0, 0.12);
+        }
+        .theme-mono .copy-row button {
+            background: rgba(0, 0, 0, 0.04);
+            color: #000;
+            border-color: rgba(0, 0, 0, 0.04);
+        }
+        .theme-mono .copy-row button:hover {
+            background: rgba(0, 0, 0, 0.08);
+        }
+        .theme-mono .copy-row .status {
+            background: rgba(0, 0, 0, 0.02);
+            color: #444;
+        }
+        .theme-mono .hint {
+            border-top-color: rgba(0, 0, 0, 0.05);
+            opacity: 0.25;
+        }
+        .theme-mono .badge {
+            background: rgba(0, 0, 0, 0.03);
+        }
+        .theme-mono label {
+            color: #333;
+        }
+
+        /* ===== АНИМАЦИЯ ДЛЯ КНОПОК ===== */
+        .row button.clicked {
+            animation: btnPop 0.15s ease;
+        }
+        @keyframes btnPop {
+            0% { transform: scale(0.92); }
+            50% { transform: scale(1.06); }
+            100% { transform: scale(1); }
+        }
+
+        @media (max-width: 480px) {
+            .container {
+                padding: 18px 16px 22px;
+                max-width: 100%;
+            }
+            .header h1 {
+                font-size: 18px;
+            }
+            .theme-dot {
+                width: 26px;
+                height: 26px;
+            }
+            textarea {
+                min-height: 70px;
+                font-size: 14px;
+            }
+            .row button {
+                font-size: 14px;
+                padding: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== КОНТЕЙНЕР ===== -->
+    <div class="container" id="appContainer">
+
+        <div class="header">
+            <h1>🔐 Виженер</h1>
+            <div class="theme-toggle">
+                <span class="theme-dot active" data-theme="magenta" title="Фиолетово-розовая (неон)"></span>
+                <span class="theme-dot" data-theme="cyan" title="Сине-голубая (неон)"></span>
+                <span class="theme-dot" data-theme="mono" title="Чёрно-белая"></span>
+            </div>
+        </div>
+
+        <label>📝 Текст</label>
+        <textarea id="textInput" placeholder="Введите сообщение...">Привет, как дела? Всё хорошо! 😊</textarea>
+
+        <div class="row">
+            <button class="btn-enc" onclick="handleClick('encode')">🔒 Зашифровать</button>
+            <button class="btn-dec" onclick="handleClick('decode')">🔓 Расшифровать</button>
+        </div>
+
+        <label>📤 Результат</label>
+        <div class="result-box empty" id="result">—</div>
+
+        <div class="copy-row">
+            <button onclick="copyResult()">📋 Копировать результат</button>
+            <span class="status" id="copyStatus">готово</span>
+        </div>
+
+        <div class="hint">
+            ✦ Отправьте ссылку другу. Ключ общий и встроен ✦<br>
+            <span class="badge">✓ Знаки и регистр сохраняются</span>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. ЗВУКИ
+        // ============================================================
+        function playClickSound() {
+            try {
+                const ctx = new(window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.type = 'sine';
+                osc.frequency.value = 800;
+                gain.gain.value = 0.07;
+                osc.start();
+                osc.stop(ctx.currentTime + 0.07);
+
+                setTimeout(() => {
+                    const ctx2 = new(window.AudioContext || window.webkitAudioContext)();
+                    const osc2 = ctx2.createOscillator();
+                    const gain2 = ctx2.createGain();
+                    osc2.connect(gain2);
+                    gain2.connect(ctx2.destination);
+                    osc2.type = 'square';
+                    osc2.frequency.value = 1200;
+                    gain2.gain.value = 0.025;
+                    osc2.start();
+                    osc2.stop(ctx2.currentTime + 0.025);
+                }, 40);
+            } catch (e) {}
+        }
+
+        // ============================================================
+        // 2. КЛЮЧ
+        // ============================================================
+        const SECRET_KEY = 'достопримечательный';
+        const ALPH = 'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ';
+
+        // ============================================================
+        // 3. ШИФРОВАНИЕ
+        // ============================================================
+        function vigenerePreserve(text, key, mode) {
+            if (!text || !key) return text;
+            const keyUpper = key.toUpperCase().replace(/[^А-ЯЁ]/g, '');
+            if (!keyUpper) return text;
+
+            let result = '';
+            let keyIndex = 0;
+
+            for (let i = 0; i < text.length; i++) {
+                const char = text[i];
+                const charUpper = char.toUpperCase();
+
+                if (ALPH.includes(charUpper)) {
+                    const p = ALPH.indexOf(charUpper);
+                    const k = ALPH.indexOf(keyUpper[keyIndex % keyUpper.length]);
+                    let newIdx = (mode === 'encode') ? (p + k) % 33 : (p - k + 33) % 33;
+                    const newChar = ALPH[newIdx];
+                    result += (char === charUpper) ? newChar : newChar.toLowerCase();
+                    keyIndex++;
+                } else {
+                    result += char;
+                }
+            }
+            return result;
+        }
+
+        // ============================================================
+        // 4. ОБРАБОТЧИК
+        // ============================================================
+        function handleClick(mode) {
+            playClickSound();
+
+            const buttons = document.querySelectorAll('.row button');
+            buttons.forEach(btn => {
+                if ((mode === 'encode' && btn.classList.contains('btn-enc')) ||
+                    (mode === 'decode' && btn.classList.contains('btn-dec'))) {
+                    btn.classList.remove('clicked');
+                    void btn.offsetWidth;
+                    btn.classList.add('clicked');
+                }
+            });
+
+            const input = document.getElementById('textInput');
+            const resultDiv = document.getElementById('result');
+            const output = vigenerePreserve(input.value, SECRET_KEY, mode);
+
+            if (output) {
+                resultDiv.textContent = output;
+                resultDiv.classList.remove('empty');
+            } else {
+                resultDiv.textContent = '⚠️ Ошибка: проверьте текст';
+                resultDiv.classList.remove('empty');
+            }
+
+            document.getElementById('copyStatus').textContent = 'готово';
+            document.getElementById('copyStatus').style.color = '';
+        }
+
+        // ============================================================
+        // 5. КОПИРОВАНИЕ
+        // ============================================================
+        function copyResult() {
+            const resultDiv = document.getElementById('result');
+            const status = document.getElementById('copyStatus');
+            const text = resultDiv.textContent;
+
+            if (!text || text === '—' || text.startsWith('⚠️')) {
+                status.textContent = '❌ нет данных';
+                status.style.color = '#e06060';
+                setTimeout(() => {
+                    status.textContent = 'готово';
+                    status.style.color = '';
+                }, 2000);
+                return;
+            }
+
+            playClickSound();
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text)
+                    .then(() => {
+                        status.textContent = '✅ скопировано!';
+                        status.style.color = '#60c080';
+                        setTimeout(() => {
+                            status.textContent = 'готово';
+                            status.style.color = '';
+                        }, 2000);
+                    })
+                    .catch(() => fallbackCopy(text, status));
+            } else {
+                fallbackCopy(text, status);
+            }
+        }
+
+        function fallbackCopy(text, status) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.left = '-9999px';
+            textarea.style.top = '-9999px';
+            document.body.appendChild(textarea);
+
+            try {
+                textarea.select();
+                const success = document.execCommand('copy');
+                if (success) {
+                    status.textContent = '✅ скопировано!';
+                    status.style.color = '#60c080';
+                } else {
+                    status.textContent = '❌ ошибка';
+                    status.style.color = '#e06060';
+                }
+            } catch (e) {
+                status.textContent = '❌ ошибка';
+                status.style.color = '#e06060';
+            }
+
+            document.body.removeChild(textarea);
+            setTimeout(() => {
+                status.textContent = 'готово';
+                status.style.color = '';
+            }, 2000);
+        }
+
+        // ============================================================
+        // 6. ТЕМЫ
+        // ============================================================
+        const body = document.body;
+        const dots = document.querySelectorAll('.theme-dot');
+
+        function setTheme(themeName) {
+            body.classList.remove('theme-magenta', 'theme-cyan', 'theme-mono');
+            body.classList.add('theme-' + themeName);
+            dots.forEach(d => d.classList.remove('active'));
+            document.querySelector(`.theme-dot[data-theme="${themeName}"]`).classList.add('active');
+            playClickSound();
+        }
+
+        dots.forEach(dot => {
+            dot.addEventListener('click', function() {
+                setTheme(this.dataset.theme);
+            });
+        });
+
+        // ============================================================
+        // 7. АВТОЗАПУСК
+        // ============================================================
+        window.onload = function() {
+            setTheme('magenta');
+            document.getElementById('textInput').value = 'Привет, как дела? Всё хорошо! 😊';
+            handleClick('encode');
+        };
+    </script>
+
+</body>
+</html>
